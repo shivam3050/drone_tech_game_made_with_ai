@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drone World Game</title>
+<title>Drone Fly Game</title>
 <meta name="claude:search" content="A block-by-block 3D drone building game in the style of Minecraft. Stack frame blocks, fit fans on any face, then test whether the drone flies. A low-CPU sandbox with a dark or light look.">
 <style>
 :root{--sky:#4f9fe8;--bg:#cfe6f5;--panel:#fffffff0;--ink:#14202c;--line:#0003;--on:#0f766e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -659,12 +659,13 @@ function externalAutopilotAPI(d = {}) {
   const activeKeys = Object.fromEntries(allowedKeys.map(k => [k, !!(keys[k] || ext[k])]));
   return { flying, auto, holdY, keys: activeKeys };
 }
-let base=null,on=false,val=0,ang=0;
+let base=null,on=false,val=0,ang=0,tdir=0,tnew=0,since=0;
 
 $('tilt').onclick=async()=>{
   if(!on&&window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return;
   on=!on;
   base=null;
+  tdir=tnew=0;
   externalAutopilotAPI(on?{auto:true,holdY:Math.max(pos.y,1.5),resetKeys:true,action:B.some(b=>b.t==='f')?'':'pro'}:{resetKeys:true});
   $('tilt').classList.toggle('on',on);
   $('bar').hidden=on;
@@ -681,7 +682,9 @@ addEventListener('deviceorientation',e=>{
   ang=screen.orientation?screen.orientation.angle:window.orientation||0;
   val=ang===90?e.beta:ang===270||ang===-90?-e.beta:ang===180?-e.gamma:e.gamma;
   if(base===null)base=val;
-  externalAutopilotAPI({keys:{KeyA:val-base<-10,KeyD:val-base>10}});
+  const d=val-base,t=Math.abs(d)>(tdir?14:22)?Math.sign(d):0;
+  if(t!==tnew){tnew=t;since=performance.now();}
+  if(t!==tdir&&(!t||performance.now()-since>200)){tdir=t;externalAutopilotAPI({keys:{KeyA:t<0,KeyD:t>0}});}
 });
 
 addEventListener('orientationchange',()=>base=null);
