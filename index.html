@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drone Fly Game</title>
+<title>Drone Workshop</title>
 <meta name="claude:search" content="A block-by-block 3D drone building game in the style of Minecraft. Stack frame blocks, fit fans on any face, then test whether the drone flies. A low-CPU sandbox with a dark or light look.">
 <style>
 :root{--sky:#4f9fe8;--bg:#cfe6f5;--panel:#fffffff0;--ink:#14202c;--line:#0003;--on:#0f766e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -40,6 +40,7 @@ body:not(.in) #fp,body:not(.hm) #inBtn{display:none!important}
 #fp button{position:fixed;width:56px;height:56px;font-size:20px;background:var(--panel);touch-action:none;user-select:none;-webkit-user-select:none}
 #bar:not([hidden])~#fp [data-k]{display:none}
 #fp #ft{width:auto;height:34px;padding:0 12px;font-size:14px;left:8px;top:calc(8px + env(safe-area-inset-top,0px))}
+#bx{position:absolute;right:4px;top:4px;width:22px;height:22px;padding:0}#bar>.row:first-of-type{padding-right:26px}
 body.wk :is(#bar,#cam,#top,#mob,#tilt),body:not(.wk) #wk{display:none!important}
 #wk button{position:fixed;width:56px;height:56px;font-size:20px;background:var(--panel);touch-action:none;user-select:none;-webkit-user-select:none}
 #wk #wx,#wk #wt{width:auto;height:34px;padding:0 12px;font-size:14px;top:calc(8px + env(safe-area-inset-top,0px))}#wx{left:8px}#wt{right:8px}
@@ -47,6 +48,7 @@ body.wk :is(#bar,#cam,#top,#mob,#tilt),body:not(.wk) #wk{display:none!important}
 <div id="top" class="box"><b id="hint"></b><div id="stat"></div></div>
 <div id="cam"><button data-k="Equal">＋</button><button data-k="Minus">－</button><button data-k="KeyW">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button><button id="home" style="grid-column:span 2">⌂</button><button id="inBtn" style="grid-column:span 2">Andar</button><button id="hide" style="grid-column:span 2">☰</button></div>
 <div id="bar" class="box">
+<button id="bx" title="Hide">✕</button>
 <div class="row"><button id="mD" class="on">Drone mode</button><button id="mH">Home mode</button><button id="mW">🌍 Ghoomo</button><button id="saveW">Save world</button><button id="impW">Import world</button><input id="file" type="file" accept=".json" hidden></div>
 <div id="htools" class="row"><button data-h="b">1 Block</button><button data-h="w">2 Dark</button><button data-h="x">3 Break</button><button id="brush">Brush: small</button></div>
 <div class="row"><button id="pro">★ Pro drone</button><button id="auto">Autofeedback: off</button><input type="text" name="" id="anyName" placeholder="enter your name"></div>
@@ -260,7 +262,7 @@ onkeydown=e=>{if(e.target.type==='number')return;if(/^(Arrow|Space)/.test(e.code
 onkeyup=e=>keys[e.code]=false;onblur=()=>{for(const k in keys)keys[k]=false;};
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>keys[k]=true;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false;});
 $('home').onclick=()=>view();
-$('hide').onclick=()=>{$('bar').hidden=!$('bar').hidden;};
+$('hide').onclick=()=>{$('bar').hidden=!$('bar').hidden;};$('bx').onclick=()=>{$('bar').hidden=true;};
 
 let auto=false,holdY=2,tick=0;
 function setAuto(on){auto=on;$('auto').textContent='Autofeedback: '+(on?'on':'off');$('auto').classList.toggle('on',on);$('pad').hidden=!on;}
