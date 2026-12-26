@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drone Workshop</title>
-<meta name="claude:search" content="A block-by-block 3D drone building game in the style of Minecraft. Stack frame blocks, fit fans on any face, then test whether the drone flies. A low-CPU sandbox with a dark or light look.">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Drone Fly Game</title>
 <style>
 :root{--sky:#4f9fe8;--bg:#cfe6f5;--panel:#fffffff0;--ink:#14202c;--line:#0003;--on:#0f766e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#050a18;--bg:#101a26;--panel:#111a24f0;--ink:#e6edf3;--line:#fff3}}
@@ -44,6 +44,14 @@ body:not(.in) #fp,body:not(.hm) #inBtn{display:none!important}
 body.wk :is(#bar,#cam,#top,#mob,#tilt),body:not(.wk) #wk{display:none!important}
 #wk button{position:fixed;width:56px;height:56px;font-size:20px;background:var(--panel);touch-action:none;user-select:none;-webkit-user-select:none}
 #wk #wx,#wk #wt{width:auto;height:34px;padding:0 12px;font-size:14px;top:calc(8px + env(safe-area-inset-top,0px))}#wx{left:8px}#wt{right:8px}
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#fs{display:none;position:fixed;left:8px;top:calc(120px + env(safe-area-inset-top,0px));width:32px;height:32px;padding:0;background:var(--panel)}
+@media(pointer:coarse){#fs{display:flex}}
+body.wk #fs,body.hm #fs,:fullscreen #fs{display:none}
+body.game :is(#top,#cam,#fs){display:none}
+body.game #mob button{opacity:.6;width:64px;height:64px}
+body.game #mob button:active{opacity:1;transform:scale(.92)}
 </style></head><body>
 <div id="top" class="box"><b id="hint"></b><div id="stat"></div></div>
 <div id="cam"><button data-k="Equal">＋</button><button data-k="Minus">－</button><button data-k="KeyW">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button><button id="home" style="grid-column:span 2">⌂</button><button id="inBtn" style="grid-column:span 2">Andar</button><button id="hide" style="grid-column:span 2">☰</button></div>
@@ -61,7 +69,7 @@ body.wk :is(#bar,#cam,#top,#mob,#tilt),body:not(.wk) #wk{display:none!important}
 <div class="row"><button id="fly">Start Engine</button><button id="undo">Undo</button><button id="demo">Example</button><button id="clear">New</button></div>
 </div>
 <div id="wk"><button id="wx">✕ Wapas</button><button id="wt"></button><button data-w="KeyW" style="left:80px;bottom:calc(80px + env(safe-area-inset-bottom,0px))">▲</button><button data-w="KeyS" style="left:80px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">▼</button><button data-w="KeyA" style="left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">◀</button><button data-w="KeyD" style="left:144px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">▶</button><button data-w="Space" style="right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">⤒</button></div>
-<button id="tilt">T</button>
+<button id="tilt" title="Gyro fly">🎮</button><button id="fs" title="Full screen">⛶</button>
 <div id="mob"><button data-p="KeyW">▲</button><button data-p="KeyS">▼</button><button data-p="KeyQ">◀</button><button data-p="KeyE">▶</button><button data-p="Space">⤒</button><button data-p="ShiftLeft">⤓</button></div>
 <div id="fp"><button id="ft"></button><button data-k="KeyW" style="left:80px;bottom:calc(80px + env(safe-area-inset-bottom,0px))">▲</button><button data-k="KeyS" style="left:80px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">▼</button><button data-k="KeyA" style="left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">◀</button><button data-k="KeyD" style="left:144px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">▶</button><button data-k="Space" style="right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px))">⤒</button><button data-k="ShiftLeft" style="right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">⤓</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -275,7 +283,9 @@ function pilot(dt){
   vel.applyAxisAngle(UP,w.y*dt);
   const up=V(0,1,0).applyQuaternion(q),nose=V(0,0,-1).applyQuaternion(q).setY(0).normalize(),right=V(-nose.z,0,nose.x);
   const go=V().addScaledVector(nose,k('KeyW')-k('KeyS')).addScaledVector(right,k('KeyD')-k('KeyA')).multiplyScalar(0.8);
-  go.x-=vel.x*(go.lengthSq()?0.02:0.12);go.z-=vel.z*(go.lengthSq()?0.02:0.12);go.clampLength(0,1).setY(1).normalize().applyQuaternion(q.clone().invert());
+  const ease=1-Math.exp(-10*dt);stick.x+=(joy.x-stick.x)*ease;stick.y+=(joy.y-stick.y)*ease;
+  go.addScaledVector(nose,stick.y*0.8).addScaledVector(right,stick.x*0.8);
+  const drag=0.12-0.1*Math.min(1,go.length()/0.8);go.x-=vel.x*drag;go.z-=vel.z*drag;go.clampLength(0,1).setY(1).normalize().applyQuaternion(q.clone().invert());
   const F=mass*(9.81+4*(holdY-pos.y)-3.5*vel.y)/Math.max(0.5,up.y),tx=I.x*(30*go.z-9*w.x),tz=I.z*(-30*go.x-9*w.z);
   const rawYaw=k('KeyQ')-k('KeyE');
   const canTurn=fans.some(f=>f.d!==fans[0].d),lim=0.45*Math.abs(F);
@@ -320,11 +330,14 @@ function physics(h){
 }
 function resize(){const W=innerWidth,H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.setViewOffset(W,H,0,H*0.06,W,H);
   R.setClearColor(0,0);if(world)applyTime();scene.fog.color.set(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());dirty=true;}
-let last=0;
+let last=0,prevT=0,minGap=99,seen=0,every=2,skip=0;const camT=V();
 function loop(now){
-  requestAnimationFrame(loop);if(now-last<31)return;const dt=Math.min(0.04,(now-last)/1000);last=now;
+  requestAnimationFrame(loop);
+  // screen ke refresh ke barabar hisso mein frame: 60Hz=30fps, 90Hz=45, 120Hz=40 (kabhi 60 nahi)
+  const gap=now-prevT;prevT=now;if(gap>4&&gap<50){minGap=Math.min(minGap,gap);if(++seen===60){every=Math.max(1,Math.ceil(1000/minGap/50));minGap=99;seen=0;}}
+  if(++skip<every)return;skip=0;const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(mode==='walk'){walk(dt,now/1000);R.render(scene,cam);return;}
-  const k=(keys.KeyW||ext.KeyW?1:0)-(keys.KeyS||ext.KeyS?1:0);  if(k&&!auto&&mode==='drone'){B.forEach(b=>{if(b.t==='f')b.p=Math.max(-(b.l||1000),Math.min(b.l||1000,b.p+k*8));});$('all').value=+$('all').value+k*8;ui();}
+  const k=(keys.KeyW||ext.KeyW?1:0)-(keys.KeyS||ext.KeyS?1:0);  if(k&&!auto&&mode==='drone'){B.forEach(b=>{if(b.t==='f')b.p=Math.max(-(b.l||1000),Math.min(b.l||1000,b.p+k*Math.round(240*dt)));});$('all').value=+$('all').value+k*Math.round(240*dt);ui();}
   const key=c=>keys[c]?1:0,mf=key('ArrowUp')-key('ArrowDown'),mr=key('ArrowRight')-key('ArrowLeft'),mz=key('Minus')-key('Equal');
   if(inside){const d=c=>keys[c]?1:0,f=Math.max(-1,Math.min(1,d('KeyW')+d('ArrowUp')+d('Equal')-d('KeyS')-d('ArrowDown')-d('Minus'))),r=Math.max(-1,Math.min(1,d('KeyD')+d('ArrowRight')-d('KeyA')-d('ArrowLeft'))),u=d('Space')-Math.max(d('ShiftLeft'),d('ShiftRight'));
     if(f||r||u){eye.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*dt*1.5;eye.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*dt*1.5;eye.y=Math.max(0.1,eye.y+u*dt*1.5);ghost.visible=false;dirty=true;}}
@@ -334,15 +347,17 @@ function loop(now){
     if(pos.y>maxR){pos.y=maxR;vel.y=Math.min(0,vel.y);}
     place();checkGates();target.copy(pos);
     if(vel.lengthSq()+w.lengthSq()>1e-4)dirty=true;}
-  for(const b of B)if(b.t==='f'&&b.p){b.rotor.rotation.y+=b.d*b.p*0.0008;dirty=true;}
+  for(const b of B)if(b.t==='f'&&b.p){b.rotor.rotation.y+=b.d*b.p*0.024*dt;dirty=true;}
     $('stat').textContent=$('stat').textContent.replace(/Lift [-\d.]+/,'Lift '+B.reduce((a,b)=>a+(b.t==='f'?thrust(b)*b.n[1]:0),0).toFixed(1));
   if(flying&&$('chase').checked&&B[0].slim){
     const nose=V(0,0,-1).applyQuaternion(q).setY(0).normalize(),diff=Math.atan2(-nose.x,-nose.z)-yaw;
     yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*4);off.copy(nose).multiplyScalar(0.3);
     if(Math.abs(diff)>0.001)dirty=true;}
+  const goal=target.clone().add(off);
+  if(flying&&!inside){camT.lerp(goal,1-Math.exp(-12*dt));if(camT.distanceToSquared(goal)>1e-6)dirty=true;}else camT.copy(goal);
   if(!dirty)return;dirty=false;
   if(inside){cam.position.copy(eye);cam.lookAt(eye.clone().add(look()));R.render(scene,cam);return;}
-  const t=target.clone().add(off);cam.position.set(Math.sin(yaw)*Math.cos(pit),Math.sin(pit),Math.cos(yaw)*Math.cos(pit)).multiplyScalar(dist).add(t);cam.lookAt(t);R.render(scene,cam);
+  const t=camT;cam.position.set(Math.sin(yaw)*Math.cos(pit),Math.sin(pit),Math.cos(yaw)*Math.cos(pit)).multiplyScalar(dist).add(t);cam.lookAt(t);R.render(scene,cam);
 }
 try{const s=JSON.parse(localStorage.getItem('voxel'));if(s?.some(b=>b.t==='c'))B=s.map(b=>b.t==='f'?{...b,p:0}:b);}catch(e){}
 
@@ -661,16 +676,36 @@ function externalAutopilotAPI(d = {}) {
   const activeKeys = Object.fromEntries(allowedKeys.map(k => [k, !!(keys[k] || ext[k])]));
   return { flying, auto, holdY, keys: activeKeys };
 }
-let base=null,on=false,val=0,ang=0,tdir=0,tnew=0,since=0;
+let base=null,on=false,got=false,lock=null;
+const joy={x:0,y:0},stick={x:0,y:0};
 
-$('tilt').onclick=async()=>{
-  if(!on&&window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return;
-  on=!on;
-  base=null;
-  tdir=tnew=0;
+function goFull(){
+  const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!f){$('hint').textContent='Full screen: Share → Add to Home Screen, phir icon se kholo';return;}
+  if(document.fullscreenElement||document.webkitFullscreenElement)return;
+  Promise.resolve(f.call(el,{navigationUI:'hide'})).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
+}
+$('fs').onclick=goFull;
+
+function setGyro(v){
+  on=v;base=null;got=false;joy.x=joy.y=stick.x=stick.y=0;
   externalAutopilotAPI(on?{auto:true,holdY:Math.max(pos.y,1.5),resetKeys:true,action:B.some(b=>b.t==='f')?'':'pro'}:{resetKeys:true});
   $('tilt').classList.toggle('on',on);
   $('bar').hidden=on;
+  document.body.classList.toggle('game',on);
+  if(on){
+    $('chase').checked=true;
+    navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{});
+    setTimeout(()=>{if(on&&!got){setGyro(false);$('hint').textContent='Gyroscope nahi mila: HTTPS link aur motion permission check karo';}},1500);
+  }else{lock?.release().catch(()=>{});lock=null;}
+}
+$('tilt').onclick=async()=>{
+  if(on)return setGyro(false);
+  const D=window.DeviceOrientationEvent;
+  const ask=D&&D.requestPermission?D.requestPermission().catch(()=>'denied'):'granted';
+  goFull();
+  if(await ask!=='granted'){$('hint').textContent='Motion permission allow karo';return;}
+  setGyro(true);
 };
 
 document.querySelectorAll('[data-p]').forEach(b=>{
@@ -679,17 +714,21 @@ document.querySelectorAll('[data-p]').forEach(b=>{
   b.oncontextmenu=e=>e.preventDefault();
 });
 
+// gravity vector se tilt: seedha ya leta phone, dono mein jhatka nahi
 addEventListener('deviceorientation',e=>{
-  if(!on||e.gamma===null)return;
-  ang=screen.orientation?screen.orientation.angle:window.orientation||0;
-  val=ang===90?e.beta:ang===270||ang===-90?-e.beta:ang===180?-e.gamma:e.gamma;
-  if(base===null)base=val;
-  const d=val-base,t=Math.abs(d)>(tdir?14:22)?Math.sign(d):0;
-  if(t!==tnew){tnew=t;since=performance.now();}
-  if(t!==tdir&&(!t||performance.now()-since>200)){tdir=t;externalAutopilotAPI({keys:{KeyA:t<0,KeyD:t>0}});}
+  if(!on||e.gamma===null)return;got=true;
+  const r=Math.PI/180,x=-Math.cos(e.beta*r)*Math.sin(e.gamma*r),y=Math.sin(e.beta*r),z=Math.cos(e.beta*r)*Math.cos(e.gamma*r);
+  const a=((screen.orientation?screen.orientation.angle:window.orientation||0)+360)%360;
+  const [sx,sy]=a===90?[-y,x]:a===270?[y,-x]:a===180?[-x,-y]:[x,y];
+  const roll=Math.asin(Math.max(-1,Math.min(1,-sx)))/r,pitch=Math.atan2(sy,z)/r;
+  if(!base)base={roll,pitch};   // jaise pakda hai wahi center
+  // 3 degree dead zone, 25 degree par full speed, beech mein soft curve
+  const curve=d=>Math.sign(d)*Math.pow(Math.min(1,Math.max(0,Math.abs(d)-3)/22),1.4);
+  joy.x=curve(roll-base.roll);
+  joy.y=curve(((base.pitch-pitch+540)%360)-180);
 });
 
-addEventListener('orientationchange',()=>base=null);
+addEventListener('orientationchange',()=>{base=null;joy.x=joy.y=0;});
 
 let ws;
 setInterval(() => {
